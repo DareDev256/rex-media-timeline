@@ -21,7 +21,7 @@
 - **Drives and folders, read only.** The drive button lists plugged-in drives, and inside the Mac window "Choose a folder" opens any folder in your home folder. Each one shows as picture stacks by shoot day. Proxies a camera or editor already made (a `Proxy` folder, GoPro `.LRV` files) play on hover; none are generated.
 - **A film-safe showcase.** `visualogical showcase` (or the camera button) starts a second copy that shows only the projects listed in `~/.config/work-timeline/showcase.txt`, with no file names, commit messages, summaries, drives, or open and copy buttons. Safe to screen record.
 - **A text answer for you or an agent.** `visualogical made [today|yesterday|week|month] [--json]` prints what was made, from the saved scan, so it costs nothing.
-- **A floating Mac window.** It opens with a spring, `⌘W` or `⌘M` tucks it away, and `⌘,` opens Settings. The last scan is saved, so the window opens at once and a fresh scan replaces it in the background.
+- **A floating Mac window.** It opens with a spring at about two thirds of the screen, then keeps the size and place you leave it at, and the page keeps its view. `⌘W` or `⌘M` tucks it away, `⌃⌥V` brings it back from any app (or click its icon in the menu bar), and `⌘,` opens Settings. The last scan is saved, so the window opens at once and a fresh scan replaces it in the background.
 
 ### With Rex (optional)
 

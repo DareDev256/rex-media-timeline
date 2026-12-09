@@ -32,7 +32,7 @@ D.forEach((day,i)=>{const col=el('div','day');col.style.left=i*W+'px';const h=el
   else{c.dataset.big=p.commits?p.commits+(p.commits===1?' commit':' commits'):p.pages.length+(p.pages.length===1?' page':' pages');const n=el('div','notes');p.log.slice(0,4).forEach(s=>n.append(el('p',null,s)));c.append(n)}
   c.append(el('h3',null,p.name),el('div','meta',[p.total&&`${p.total} files`,p.commits&&`${p.commits} commits`,p.pages.length&&`${p.pages.length} pages`].filter(Boolean).join(', ')));
   c.dataset.name=p.name;col.append(c);cards.push({c,p,day,i,x:i*W+x,y})});world.append(col)});
-WW=D.length*W;document.body.classList.toggle('long',D.length>45);makeScrub();to.s=1;to.x=innerWidth-WW-20;to.y=90;clamp(to);jump();see();apply();const first=localStorage['set.start'];const start=first&&first!=='last'?first:localStorage.mode;if(start&&start!=='canvas')setMode(start);requestAnimationFrame(()=>arrive());ink();$('#film').classList.toggle('lit',!!DATA.showcase)}
+WW=D.length*W;document.body.classList.toggle('long',D.length>45);makeScrub();to.s=1;to.x=innerWidth-WW-20;to.y=90;try{const v=JSON.parse(localStorage['view.cam']||'null');if(v&&Number.isFinite(v.dx)&&Number.isFinite(v.y)&&Number.isFinite(v.s)){to.s=v.s;to.x=innerWidth-WW-20+v.dx;to.y=v.y}}catch{}clamp(to);jump();see();apply();const first=localStorage['set.start'];const start=first&&first!=='last'?first:localStorage.mode;if(start&&start!=='canvas')setMode(start);requestAnimationFrame(()=>arrive());ink();$('#film').classList.toggle('lit',!!DATA.showcase)}
 let WW=0;const heightOf=i=>HEAD+Math.ceil(D[i].projects.length/2)*CH;
 /* camera: one critically damped spring, always from the live value, so any input can take over mid-flight */
 const cam={x:0,y:90,s:1},to={...cam},vel={x:0,y:0,s:0};let last=0,running=false;
@@ -126,7 +126,8 @@ addEventListener('focus',()=>fresh());setTimeout(()=>fresh(),45000);
 let pinch=1;addEventListener('gesturestart',e=>{e.preventDefault();pinch=to.s});addEventListener('gesturechange',e=>{e.preventDefault();if(!open())zoomAt(e.clientX,e.clientY,pinch*e.scale,true)});
 // The entrance, replayed every time the window is shown: the camera settles in and the cards land one after another.
 // Tucked away with the cards already hidden, so the next opening cannot flash the finished page first.
-window.leave=()=>{if(!calm&&mode==='canvas')document.body.classList.add('away')};
+const saveView=()=>{if(DATA&&!DATA.showcase&&typeof WW==='number'&&mode==='canvas')try{localStorage['view.cam']=JSON.stringify({dx:to.x-(innerWidth-WW-20),y:to.y,s:to.s})}catch{}};setInterval(saveView,2000);addEventListener('pagehide',saveView);
+window.leave=()=>{saveView();if(!calm&&mode==='canvas')document.body.classList.add('away')};
 window.arrive=()=>{document.body.classList.remove('away');if(!D||calm||mode!=='canvas'||!$('#sheet').hidden||!$('#look').hidden)return;
  const x=to.x,y=to.y,s=to.s,k=.78;Object.assign(cam,{s:s*k,x:innerWidth/2-(innerWidth/2-x)*k,y:y+70});vel.x=vel.y=vel.s=0;see();paint();kick();
  const seen=cards.filter(c=>!c.c.classList.contains('off')).map(c=>[c,c.c.getBoundingClientRect()]).filter(([,r])=>r.right>0&&r.left<innerWidth&&r.top<innerHeight).sort((a,b)=>(a[1].left+a[1].top*1.4)-(b[1].left+b[1].top*1.4));

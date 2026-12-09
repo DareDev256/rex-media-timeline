@@ -3,6 +3,7 @@
 //   Visualogical url --snapshot out.png   draw off screen, save a picture, quit (never takes focus)
 import Cocoa
 import WebKit
+import Carbon
 
 // Messages between copies of the app are named after the bundle id, which lives in mac/build.sh.
 let toggleName = Notification.Name((Bundle.main.bundleIdentifier ?? "visualogical") + ".toggle")
@@ -40,12 +41,21 @@ final class App: NSObject, NSApplicationDelegate, NSWindowDelegate, WKUIDelegate
     let tray = FreshTray()
     let drives = DriveTray()
     var follow: Timer?
+    var statusItem: NSStatusItem?
     var current = address
 
     func applicationDidFinishLaunching(_ note: Notification) {
         let screen = (NSScreen.main ?? NSScreen.screens[0]).visibleFrame
-        let frame = screen.insetBy(dx: screen.width * 0.045, dy: screen.height * 0.045)
+        // Opens about two thirds of the screen, centred; after that the window keeps the size and place it was left at.
+        let w = screen.width * 0.68, h = screen.height * 0.76
+        let frame = NSRect(x: screen.midX - w / 2, y: screen.midY - h / 2, width: w, height: h)
         panel = Panel(contentRect: frame, styleMask: [.borderless, .resizable], backing: .buffered, defer: false)
+        panel.minSize = NSSize(width: 720, height: 460)
+        if snapshot == nil, let saved = UserDefaults.standard.string(forKey: "window.frame") {
+            let r = NSRectFromString(saved)
+            let onScreen = NSScreen.screens.contains { $0.visibleFrame.intersection(r).width > 240 && $0.visibleFrame.intersection(r).height > 160 }
+            if r.width >= 720, r.height >= 460, onScreen { panel.setFrame(r, display: false) }
+        }
         panel.isOpaque = false
         panel.backgroundColor = .clear
         panel.hasShadow = true
@@ -107,6 +117,15 @@ final class App: NSObject, NSApplicationDelegate, NSWindowDelegate, WKUIDelegate
             if came?.processIdentifier != getpid() { self.watchRex(came?.bundleIdentifier == rexBundle) }
         }
         orb = Orb { [weak self] in self?.show() }
+        // A menu bar icon (top right) that opens or tucks the window, so there is always something to click.
+        let item = NSStatusBar.system.statusItem(withLength: NSStatusItem.squareLength)
+        if let icon = NSApp.applicationIconImage?.copy() as? NSImage { icon.size = NSSize(width: 18, height: 18); item.button?.image = icon }
+        item.button?.target = self
+        item.button?.action = #selector(toggleFromIcon(_:))
+        item.button?.toolTip = "Visualogical (Control Option V)"
+        statusItem = item
+        // Control Option V works from any app, including while the window is tucked away.
+        installHotKey()
         orb.hovered = { [weak self] on in self?.tray.peek(on) }
         orb.settings = { [weak self] in self?.settings(nil) }
         tray.arrived = { [weak self] in self?.orb.mark() }
@@ -223,6 +242,16 @@ final class App: NSObject, NSApplicationDelegate, NSWindowDelegate, WKUIDelegate
     }
 
     @objc func shrink(_ sender: Any?) { hide() }
+    @objc func toggleFromIcon(_ sender: Any?) { showing ? hide() : show() }
+    func installHotKey() {
+        var spec = EventTypeSpec(eventClass: OSType(kEventClassKeyboard), eventKind: UInt32(kEventHotKeyPressed))
+        InstallEventHandler(GetApplicationEventTarget(), { _, _, _ in
+            DispatchQueue.main.async { if let app = NSApp.delegate as? App { app.showing ? app.hide() : app.show() } }
+            return noErr
+        }, 1, &spec, nil, nil)
+        var ref: EventHotKeyRef?
+        RegisterEventHotKey(UInt32(kVK_ANSI_V), UInt32(controlKey | optionKey), EventHotKeyID(signature: OSType(0x5649_5355), id: 1), GetApplicationEventTarget(), 0, &ref)
+    }
     @objc func tuck(_ sender: Any?) { hide() }
 
     func userContentController(_ controller: WKUserContentController, didReceive message: WKScriptMessage) {
@@ -266,6 +295,10 @@ final class App: NSObject, NSApplicationDelegate, NSWindowDelegate, WKUIDelegate
     }
 
     func windowShouldClose(_ sender: NSWindow) -> Bool { hide(); return false }
+    // The window comes back at the size and place it was left at, also after a restart.
+    func remember() { if snapshot == nil, showing { UserDefaults.standard.set(NSStringFromRect(panel.frame), forKey: "window.frame") } }
+    func windowDidMove(_ note: Notification) { remember() }
+    func windowDidEndLiveResize(_ note: Notification) { remember() }
 
     // Only this app's own page loads inside the window; anything else goes to the browser.
     func webView(_ webView: WKWebView, createWebViewWith configuration: WKWebViewConfiguration, for action: WKNavigationAction, windowFeatures: WKWindowFeatures) -> WKWebView? {
