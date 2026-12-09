@@ -119,7 +119,7 @@ final class App: NSObject, NSApplicationDelegate, NSWindowDelegate, WKUIDelegate
         orb = Orb { [weak self] in self?.show() }
         // A menu bar icon (top right) that opens or tucks the window, so there is always something to click.
         let item = NSStatusBar.system.statusItem(withLength: NSStatusItem.squareLength)
-        if let icon = NSApp.applicationIconImage?.copy() as? NSImage { icon.size = NSSize(width: 18, height: 18); item.button?.image = icon }
+        item.button?.image = Self.menuBarMark()
         item.button?.target = self
         item.button?.action = #selector(toggleFromIcon(_:))
         item.button?.toolTip = "Visualogical (Control Option V)"
@@ -241,6 +241,26 @@ final class App: NSObject, NSApplicationDelegate, NSWindowDelegate, WKUIDelegate
         })
     }
 
+    // A photo frame over a timeline rail with a playhead, drawn in one colour so the menu bar tints it for light and dark.
+    static func menuBarMark() -> NSImage {
+        let img = NSImage(size: NSSize(width: 18, height: 18), flipped: false) { _ in
+            NSColor.black.setStroke(); NSColor.black.setFill()
+            let frame = NSBezierPath(roundedRect: NSRect(x: 1.5, y: 5.5, width: 15, height: 11), xRadius: 2.6, yRadius: 2.6)
+            frame.lineWidth = 1.5; frame.stroke()
+            let hills = NSBezierPath()
+            hills.move(to: NSPoint(x: 3.6, y: 7.6)); hills.line(to: NSPoint(x: 7.2, y: 11.6)); hills.line(to: NSPoint(x: 9.6, y: 9.2))
+            hills.line(to: NSPoint(x: 11.2, y: 10.8)); hills.line(to: NSPoint(x: 14.4, y: 7.6))
+            hills.lineWidth = 1.3; hills.lineJoinStyle = .round; hills.lineCapStyle = .round; hills.stroke()
+            NSBezierPath(ovalIn: NSRect(x: 11.4, y: 12.2, width: 2.2, height: 2.2)).fill()
+            let rail = NSBezierPath(); rail.move(to: NSPoint(x: 2, y: 2.6)); rail.line(to: NSPoint(x: 16, y: 2.6))
+            rail.lineWidth = 1.2; rail.lineCapStyle = .round; rail.stroke()
+            let head = NSBezierPath(); head.move(to: NSPoint(x: 11, y: 1)); head.line(to: NSPoint(x: 11, y: 4.2))
+            head.lineWidth = 1.6; head.lineCapStyle = .round; head.stroke()
+            return true
+        }
+        img.isTemplate = true
+        return img
+    }
     @objc func shrink(_ sender: Any?) { hide() }
     @objc func toggleFromIcon(_ sender: Any?) { showing ? hide() : show() }
     func installHotKey() {
