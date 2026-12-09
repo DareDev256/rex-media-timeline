@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Optional. Starts Visualogical hidden at login, so it opens over Rex the first time Rex comes forward each day.
+     Install from the checkout folder (README, "Start at login"): it replaces __TIMELINE__ with this checkout's timeline script. -->
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0"><dict>
+<key>Label</key><string>local.visualogical.login</string>
+<key>ProgramArguments</key><array><string>__TIMELINE__</string><string>morning</string></array>
+<key>EnvironmentVariables</key><dict><key>PATH</key><string>/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin:/usr/sbin:/sbin</string></dict>
+<key>RunAtLoad</key><true/>
+<key>AbandonProcessGroup</key><true/>
+<key>ProcessType</key><string>Interactive</string>
+</dict></plist>

@@ -1,0 +1,26 @@
+#!/bin/bash
+# visualogical (or timeline)   the app window (run again to tuck it away)
+# timeline showcase   the app window with only the projects listed in ~/.config/work-timeline/showcase.txt (safe to film)
+# timeline made [today|yesterday|week|month]   what was made, as text for you or your agent (--json too)
+# timeline chrome     in the browser        timeline url   print the address        timeline stop   end the server
+# timeline morning    for a login agent: starts the server and the app hidden, ready for the first Rex visit of the day
+R="$(cd "$(dirname "$(readlink "$0" || echo "$0")")" && pwd)"; PORT=47831
+APP="${VISUALOGICAL_APP:-$HOME/Applications/Visualogical.app}"
+# By port: the process shows as "python serve.py", without the folder.
+[ "$1" = made ] && { shift; exec python3 "$R/made.py" "$@"; }
+[ "$1" = stop ] && { lsof -ti tcp:47831 -ti tcp:47832 -sTCP:LISTEN | xargs kill 2>/dev/null; exit 0; }
+if [ "$1" = showcase ]; then
+  LIST="$HOME/.config/work-timeline/showcase.txt"
+  ONLY="$(grep -v '^#' "$LIST" 2>/dev/null | grep . | paste -sd, -)"
+  [ -z "$ONLY" ] && { echo "timeline: list the projects to show in $LIST" >&2; exit 1; }
+  PORT=47832; export WORK_ONLY="$ONLY"
+fi
+URL=http://127.0.0.1:$PORT/
+mkdir -p "$HOME/Library/Logs"
+curl -s -o /dev/null "$URL" || { PORT=$PORT nohup nice -n 10 python3 "$R/serve.py" > "$HOME/Library/Logs/work-timeline-$PORT.log" 2>&1 & disown; for _ in $(seq 1 40); do curl -s -o /dev/null "$URL" && break; python3 -c 'import time;time.sleep(.25)'; done; }
+case "$1" in
+  url) echo "$URL" ;;
+  morning) exec "$APP/Contents/MacOS/Visualogical" "$URL" --morning ;;   # at login, hidden until Rex is first used that day
+  chrome) open "$URL" ;;
+  *) [ -x "$APP/Contents/MacOS/Visualogical" ] && [ -z "$(find "$R/mac" -name '*.swift' -newer "$APP/Contents/MacOS/Visualogical" 2>/dev/null)" ] || APP="$APP" "$R/mac/build.sh" >/dev/null; open -n "$APP" --args "$URL" ;;
+esac

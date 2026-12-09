@@ -1,0 +1,28 @@
+name: CI
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+  schedule:
+    # Weekly, so a green badge means it still builds on the current macOS runner, not just that it did once.
+    - cron: "17 6 * * 1"
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Swift typechecks
+        run: swiftc -typecheck mac/main.swift mac/orb.swift
+      - name: Python compiles
+        run: python3 -m py_compile *.py
+      - name: JavaScript parses
+        run: for f in web/*.js scripts/*.mjs; do node --check "$f"; done
+      - name: Shell scripts parse
+        run: bash -n timeline && sh -n mac/build.sh
+      - name: Login agent template is a valid plist
+        run: plutil -lint mac/login-agent.plist
