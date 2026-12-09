@@ -144,4 +144,14 @@ It was built for one person's real use and is shared as it is; [SUPPORT.md](SUPP
   plutil -lint mac/login-agent.plist
   ```
 
+## Thanks
+
+- [Superlogical](https://www.superlogical.com): the name Visualogical comes from theirs.
+- [Rex](https://www.superlogical.com/rex): the terminal it lives beside. `rex.lua` uses its [Lua API](https://www.superlogical.com/rex/docs/reference/lua) (`rex.bind`, `rex.action`, `rex.exec`, `rex.client.queue`), and Open in Rex and Resume use its `rex` command line tool.
+- [FFmpeg](https://ffmpeg.org): makes the clip thumbnails.
+- [Git](https://git-scm.com): the commits on each stack come from `git log`.
+- [Python's `http.server`](https://docs.python.org/3/library/http.server.html): the local server, standard library only.
+- Apple's [AppKit](https://developer.apple.com/documentation/appkit) and [WebKit](https://developer.apple.com/documentation/webkit): the floating window and the page inside it.
+- Apple's [File System Events](https://developer.apple.com/documentation/coreservices/file_system_events) and [Quick Look Thumbnailing](https://developer.apple.com/documentation/quicklookthumbnailing): the new-pictures tray. Apple's `sips` makes the picture thumbnails.
+
 MIT licensed. See [LICENSE](LICENSE).
