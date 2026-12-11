@@ -32,7 +32,7 @@ D.forEach((day,i)=>{const col=el('div','day');col.style.left=i*W+'px';const h=el
   else{c.dataset.big=p.commits?p.commits+(p.commits===1?' commit':' commits'):p.pages.length+(p.pages.length===1?' page':' pages');const n=el('div','notes');p.log.slice(0,4).forEach(s=>n.append(el('p',null,s)));c.append(n)}
   c.append(el('h3',null,p.name),el('div','meta',[p.total&&`${p.total} files`,p.commits&&`${p.commits} commits`,p.pages.length&&`${p.pages.length} pages`].filter(Boolean).join(', ')));
   c.dataset.name=p.name;col.append(c);cards.push({c,p,day,i,x:i*W+x,y})});world.append(col)});
-WW=D.length*W;document.body.classList.toggle('long',D.length>45);makeScrub();to.s=1;to.x=innerWidth-WW-20;to.y=90;try{const v=JSON.parse(localStorage['view.cam']||'null');if(v&&Number.isFinite(v.dx)&&Number.isFinite(v.y)&&Number.isFinite(v.s)){to.s=v.s;to.x=innerWidth-WW-20+v.dx;to.y=v.y}}catch{}clamp(to);jump();see();apply();const first=localStorage['set.start'];const start=first&&first!=='last'?first:localStorage.mode;if(start&&start!=='canvas')setMode(start);requestAnimationFrame(()=>arrive());ink();$('#film').classList.toggle('lit',!!DATA.showcase)}
+WW=D.length*W;document.body.classList.toggle('long',D.length>45);makeScrub();to.s=1;to.x=innerWidth-WW-20;to.y=90;try{const v=JSON.parse(localStorage['view.cam']||'null');if(v&&Number.isFinite(v.dx)&&Number.isFinite(v.y)&&Number.isFinite(v.s)){to.s=v.s;to.x=innerWidth-WW-20+v.dx;to.y=v.y}}catch{}clamp(to);jump();see();apply();const first=localStorage['set.start'];const start=first&&first!=='last'?first:localStorage.mode;const Q=new URLSearchParams(location.search);if(Q.get('lens')==='renders'){const k=Q.get('kind');rk=['img','vid','pdf','page'].includes(k)?k:'all';setMode('renders')}else if(start&&start!=='canvas')setMode(start);requestAnimationFrame(()=>arrive());ink();$('#film').classList.toggle('lit',!!DATA.showcase)}
 let WW=0;const heightOf=i=>HEAD+Math.ceil(D[i].projects.length/2)*CH;
 /* camera: one critically damped spring, always from the live value, so any input can take over mid-flight */
 const cam={x:0,y:90,s:1},to={...cam},vel={x:0,y:0,s:0};let last=0,running=false;
@@ -59,7 +59,7 @@ ticks=D.map((d,i)=>{const t=el('div','tick'),many=D.length>16,[mon,num]=d.date.s
  lane.style.height=Math.max(2,15*Math.sqrt(count[i]/max))+'px';act.append(lane);
  if(d.projects.some(p=>p.pages.length))t.append(el('b','tmark'));
  t.title=d.date+', '+count[i]+' things made';t.append(name,film,act);bar.append(t);return t})}
-let scrubbing=false;const scrub=e=>{const r=bar.getBoundingClientRect(),u=Math.max(0,Math.min(.999,(e.clientX-r.left)/r.width))*D.length;if(mode!=='canvas'){const n=Math.floor(u),days=document.querySelectorAll('#feed .fday');ticks.forEach((t,i)=>t.classList.toggle('on',i===n));if(mode==='day'){if(dayPick!==n){dayPick=n;feed()}}else days[mode==='wall'?n:D.length-1-n]?.scrollIntoView({block:'nearest',inline:'center'});return}fly({x:innerWidth/2-Math.max(300,Math.min(WW-340,u*W))*to.s,y:90})};
+let scrubbing=false;const scrub=e=>{const r=bar.getBoundingClientRect(),u=Math.max(0,Math.min(.999,(e.clientX-r.left)/r.width))*D.length;if(mode==='renders'){const n=Math.floor(u);ticks.forEach((t,i)=>t.classList.toggle('on',i===n));for(let k=n;k>=0;k--){const s=document.querySelector(`#feed [data-d="${k}"]`);if(s){s.scrollIntoView({block:'start'});break}}return}if(mode!=='canvas'){const n=Math.floor(u),days=document.querySelectorAll('#feed .fday');ticks.forEach((t,i)=>t.classList.toggle('on',i===n));if(mode==='day'){if(dayPick!==n){dayPick=n;feed()}}else days[mode==='wall'?n:D.length-1-n]?.scrollIntoView({block:'nearest',inline:'center'});return}fly({x:innerWidth/2-Math.max(300,Math.min(WW-340,u*W))*to.s,y:90})};
 bar.onpointerdown=e=>{e.stopPropagation();if(!D)return;scrubbing=true;bar.setPointerCapture(e.pointerId);scrub(e)};bar.onpointermove=e=>scrubbing&&scrub(e);
 bar.onpointerup=bar.onpointercancel=()=>{if(scrubbing){scrubbing=false;if(mode==='canvas')goDay(Math.max(0,Math.min(D.length-1,Math.floor(((innerWidth/2-to.x)/to.s)/W))),to.s)}};
 /* drag, flick, pinch */
@@ -95,17 +95,17 @@ function fold(){const sheet=$('#sheet'),from=originRect();sheet.classList.remove
 $('#sheet').onclick=e=>{if(!e.target.closest('.tile,.pill,.pagecard,ul,h2,p'))fold()};
 /* quick look */
 let lookFrom=null;
-function look(i,from){if(from)lookFrom=from;at=(i+shownFiles.length)%shownFiles.length;const f=shownFiles[at],box=$('#look'),fig=box.querySelector('figure'),first=box.hidden;fig.textContent='';const m=el(f.v?'video':'img');m.src='/f/'+f.i;if(f.v){m.controls=m.autoplay=m.loop=m.muted=true}
- const cap=el('figcaption',null,`${f.n}, ${f.t}  (${at+1} of ${shownFiles.length}) `);if(!DATA.showcase){const c=pill('Copy path',()=>{fetch('/copy',{method:'POST',headers:{'X-Token':DATA.token},body:JSON.stringify({id:f.i})});c.textContent='Copied, paste it to your agent'});cap.append(c,pill('Show in Finder',()=>openId(f.i)))}fig.append(m,cap);box.hidden=false;
- const go=()=>{box.classList.add('shown');if(first&&lookFrom)flip(m,lookFrom.getBoundingClientRect())};f.v?(m.onloadeddata=go):(m.complete?go():m.onload=go)}
+function look(i,from){if(from)lookFrom=from;at=(i+shownFiles.length)%shownFiles.length;const f=shownFiles[at],box=$('#look'),fig=box.querySelector('figure'),first=box.hidden;fig.textContent='';const m=el(f.v?'video':f.k==='pdf'?'iframe':'img');m.src='/f/'+f.i;if(f.v){m.controls=m.autoplay=m.loop=m.muted=true}
+ const cap=el('figcaption',null,`${f.n}, ${f.t}  (${at+1} of ${shownFiles.length}) `);if(!DATA.showcase){const c=pill('Copy path',()=>{fetch('/copy',{method:'POST',headers:{'X-Token':DATA.token},body:JSON.stringify({id:f.i})});c.textContent='Copied, paste it to your agent'});cap.append(c,pill('Show in Finder',()=>openId(f.i)));if(f.k==='pdf')cap.append(pill('Open',()=>fetch('/launch',{method:'POST',headers:{'X-Token':DATA.token},body:JSON.stringify({id:f.i})})))}fig.append(m,cap);box.hidden=false;
+ const go=()=>{box.classList.add('shown');if(first&&lookFrom)flip(m,lookFrom.getBoundingClientRect())};f.v?(m.onloadeddata=go):f.k==='pdf'?go():(m.complete?go():m.onload=go)}
 function shut(){const box=$('#look'),m=box.querySelector('img,video');box.classList.remove('shown');if(m&&lookFrom?.isConnected)flip(m,lookFrom.getBoundingClientRect(),true);setTimeout(()=>{box.hidden=true;box.querySelector('figure').textContent=''},calm?0:260)}
-$('#look').onclick=e=>{if(!e.target.closest('img,video,.pill'))shut()};
+$('#look').onclick=e=>{if(!e.target.closest('img,video,iframe,.pill'))shut()};
 /* compact scroll view: native scrolling, newest first */
 function feed(){if(!D)return;const F=$('#feed');F.textContent='';F.className='v-'+mode;if(VIEWS[mode])return VIEWS[mode](F);[...D].reverse().forEach((day,r)=>{const s=el('section','fday');s.append(el('h2',null,`${day.label}, ${day.date}`));
  day.projects.forEach(p=>{if(!p.name.toLowerCase().includes(query))return;if(filter==='page'){if(!p.pages.length)return;const row=el('div','pages');p.pages.forEach(g=>row.append(pageCard(g)));s.append(el('h3',null,p.name),row);return}if(!p.files.length)return;const files=p.files.filter(kind);if(!files.length)return;const k=cards.find(c=>c.p===p);const h=el('h3',null,p.name);h.append(el('span','meta',` ${p.total} files`));h.onclick=()=>{origin=h;current=k;spread(k)};
   const g=el('div','mini');files.slice(0,24).forEach((f,i)=>{const t=el('div','tile'),m=media(f);m.loading='lazy';m.src=m.dataset.src;t.append(m);if(f.v)t.append(el('span','badge','Video'));t.title=f.n;t.onclick=()=>{shownFiles=files;look(i,t)};g.append(t)});s.append(h,g)});F.append(s)})}
 function ink(){const b=$('#mode .on');if(b)$('#ink').style.transform=`translateX(${b.offsetLeft}px)`}
-function setMode(m){mode=m;[...$('#mode').querySelectorAll('button')].forEach(x=>x.classList.toggle('on',x.dataset.m===m));ink();$('#feed').hidden=m==='canvas';world.hidden=m!=='canvas';localStorage.mode=m;if(!D)return;if(m!=='canvas')feed();else{paint();see()}}
+function setMode(m){mode=m;document.body.classList.toggle('lens',m==='renders');[...$('#mode').querySelectorAll('button')].forEach(x=>x.classList.toggle('on',x.dataset.m===m));ink();$('#feed').hidden=m==='canvas';world.hidden=m!=='canvas';localStorage.mode=m;if(!D)return;if(m!=='canvas')feed();else{paint();see()}}
 $('#mode').onclick=e=>{const b=e.target.closest('button');if(b)setMode(b.dataset.m)};
 function goToday(){if(!D)return;if(mode!=='canvas'){dayPick=null;feed();$('#feed').scrollTo({top:0,behavior:'smooth'})}else goDay(D.length-1,1)}
 $('#today').onclick=goToday;
@@ -117,7 +117,7 @@ $('#q').onkeydown=e=>{if(e.key==='Enter'){const k=[...cards].reverse().find(k=>!
 addEventListener('keydown',e=>{if(!D||e.metaKey||e.ctrlKey)return;
  if(!$('#look').hidden){if(e.key==='ArrowRight')look(at+1);if(e.key==='ArrowLeft')look(at-1);if(e.key==='Escape'||e.key===' '){e.preventDefault();shut()}return}
  if(!$('#sheet').hidden){if(e.key==='Escape')fold();return}
- if(e.key==='/'){e.preventDefault();$('#q').focus()}else if(e.key==='t')goToday();else if(mode!=='canvas')return;else if(e.key==='ArrowLeft')goDay(Math.max(0,dayAt()-1),to.s);else if(e.key==='ArrowRight')goDay(Math.min(D.length-1,dayAt()+1),to.s);else if(e.key==='1')fly({s:.2,x:innerWidth/2-(WW-W*3)*.2,y:90});else if(e.key==='2')goDay(dayAt(),1)});
+ if(e.key==='/'){e.preventDefault();$('#q').focus()}else if(e.key==='t')goToday();else if(e.key==='r')setMode(mode==='renders'?'canvas':'renders');else if(mode!=='canvas')return;else if(e.key==='ArrowLeft')goDay(Math.max(0,dayAt()-1),to.s);else if(e.key==='ArrowRight')goDay(Math.min(D.length-1,dayAt()+1),to.s);else if(e.key==='1')fly({s:.2,x:innerWidth/2-(WW-W*3)*.2,y:90});else if(e.key==='2')goDay(dayAt(),1)});
 addEventListener('resize',()=>{if(D){clamp(to);jump()}});
 // A saved scan shows at once; when a newer one exists, take it, but never while something is open on top.
 window.fresh=async()=>{if(!DATA||!$('#sheet').hidden||!$('#look').hidden)return;try{const r=await fetch('data.json');if(r.ok&&(await r.json()).built!==DATA.built)location.reload()}catch{}};
@@ -146,7 +146,7 @@ const ROWS=[['Orb in Rex','orb',[['always','Always'],['hover','On hover'],['off'
  ['New renders','renders',[['hover','On hover'],['popup','Pop up'],['off','Off']],1],
  ['Pop-up stays','stay',[['4','4 s'],['7','7 s'],['15','15 s']],1],
  ['Open on first Rex visit each day','greet',[['on','On'],['off','Off']],1],
- ['Opens in','start',[['last','Last used'],['canvas','Canvas'],['wall','Wall'],['day','Day']]]];
+ ['Opens in','start',[['last','Last used'],['canvas','Canvas'],['wall','Wall'],['day','Day'],['renders','Renders']]]];
 function drawSettings(){const box=$('#settings .card2');box.textContent='';box.append(el('h3',null,'Settings'));
  for(const [name,key,choices,native] of ROWS){if(native&&!macPrefs)continue;const row=el('div','srow'),seg=el('div','sseg'),cur=native?macPrefs[key]:mine(key,choices[0][0]);
   for(const [v,say] of choices){const b=el('button',v===cur?'on':'',say);b.onclick=()=>{if(native)mac().postMessage(`set:${key}:${v}`);else{localStorage['set.'+key]=v;drawSettings()}};seg.append(b)}

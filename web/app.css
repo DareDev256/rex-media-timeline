@@ -55,7 +55,7 @@ body.far .card{padding:0;border-radius:14px}body.far .card h3,body.far .meta,bod
 #scrub .tname{text-align:center;padding:0 1px;text-overflow:clip}
 body.away .card,body.away #scrub .tick{opacity:0!important;transition:none!important}
 #winbar{top:14px;right:14px;display:flex;gap:2px;padding:6px}#winbar button{width:30px;padding:6px 0;font-size:15px}#winbar button:hover{background:#ffffff24;color:#fff}
-#feed.v-wall,#feed.v-tracks,#feed.v-day{position:fixed;inset:0;box-sizing:border-box;padding:78px 28px 124px;overflow:auto;max-width:none;margin:0}
+#feed.v-wall,#feed.v-tracks,#feed.v-day,#feed.v-renders{position:fixed;inset:0;box-sizing:border-box;padding:78px 28px 124px;overflow:auto;max-width:none;margin:0}
 #feed h1{font-size:44px;letter-spacing:-.03em;margin:0 0 14px}
 .wallrow{display:flex;gap:10px;overflow-x:auto;align-items:flex-start}#feed .wallrow .fday{flex:0 0 164px;margin:0;padding:0;content-visibility:visible}#feed .wallrow h2{font-size:17px;margin:0;padding:0;position:static}#feed .wallrow .tile{aspect-ratio:auto}.wallrow small{display:block;color:#86868b;margin-bottom:8px}
 #feed .wallrow .tile,#feed .hero .tile{position:relative;border-radius:10px;overflow:hidden;background:#111;cursor:zoom-in}#feed .wallrow .tile{height:104px;width:100%;margin-bottom:5px}#feed .wallrow .tile.big{height:212px}
@@ -80,3 +80,16 @@ body.away .card,body.away #scrub .tick{opacity:0!important;transition:none!impor
 body.long #scrub{gap:1px}body.long #scrub .tick{overflow:visible;border-radius:2px;border-width:0}body.long #scrub .tname{overflow:visible;text-align:left;position:relative;z-index:2;width:max-content;min-width:100%;background:none;text-shadow:0 0 4px #000,0 0 4px #000}body.long #scrub .tick.on .tname{background:none}body.long #scrub .tmark{display:none}
 #driveBar{position:fixed;top:64px;left:50%;transform:translateX(-50%);z-index:6;display:flex;align-items:center;gap:10px;padding:7px 8px 7px 16px;border-radius:99px;font-size:12.5px;white-space:nowrap;max-width:94vw}#driveBar button{font:inherit;border:0;border-radius:99px;padding:5px 12px;background:#fff2;color:#fff;cursor:pointer}#driveBar button:hover{background:#fff4}#driveBar span{color:#ddd}
 #tabs{position:fixed;top:64px;left:50%;transform:translateX(-50%);z-index:6;display:flex;gap:4px;padding:4px;border-radius:99px;max-width:94vw;overflow:auto}#tabs button{font:inherit;font-size:12.5px;border:0;border-radius:99px;padding:5px 12px;background:none;color:#bbb;cursor:pointer;white-space:nowrap;display:flex;align-items:center;gap:7px}#tabs button.on{background:#fff2;color:#fff}#tabs button:hover{color:#fff}#tabs i{font-style:normal;opacity:.5;font-size:14px;line-height:1}#tabs i:hover{opacity:1}#driveBar{top:106px!important}#wait{padding:0 24px;text-align:center}
+
+/* Renders */
+body.lens #seg{display:none}
+.rchips{display:flex;gap:6px;flex-wrap:wrap;margin:0 0 18px}.rchips button{background:#ffffff14;padding:5px 14px;font-size:12px}.rchips button.on{background:#ff375f;color:#fff}
+.rday{margin:0 0 30px}.rday>h2{margin:0;font-size:24px;letter-spacing:-.02em}.rday>small{display:block;color:#86868b;margin:2px 0 10px}
+.rgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:10px}
+#feed .rgrid .tile{aspect-ratio:4/3;cursor:zoom-in;background:#111}#feed .rgrid .tile img{width:100%;height:100%;object-fit:cover}
+.rpage{display:block;height:100%;flex:none}.rpage img{height:calc(100% - 34px)}.rpage span{padding:8px 10px;font-size:12px;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+.rhid{color:#86868b;font-size:12px;margin:10px 0 0;max-width:900px}
+.who{cursor:pointer;max-width:calc(100% - 16px);overflow:hidden;white-space:nowrap;text-overflow:ellipsis}.who:hover{background:#ff375f}
+figure iframe{width:min(1000px,100%);flex:1;min-height:0;border:0;border-radius:12px;background:#fff;box-shadow:0 30px 80px #000c}
+@media (max-width:760px){.rgrid{grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px}#feed.v-renders{padding:56px 14px 100px}#feed h1{font-size:30px}}
+@media (max-width:480px){#film,#drives,#mode [data-m=tracks]{display:none}}

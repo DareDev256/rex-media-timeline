@@ -37,6 +37,9 @@ def warm(data, paths):
                 for i in [f["i"] for f in p["files"][:8]] + [g["thumb"] for g in p["pages"] if g["thumb"]]:
                     try: thumb(i, paths[i])
                     except (OSError, KeyError, subprocess.TimeoutExpired): pass
+            for i in [r.get("thumb") or r["i"] for r in day.get("renders", [])[:24] if r["k"] != "page" or r.get("thumb")]:
+                try: thumb(i, paths[i])
+                except (OSError, KeyError, subprocess.TimeoutExpired): pass
     finally: WARM.release()
 def kick():
     with LOCK:
@@ -78,6 +81,13 @@ def thumb(i, src):
                 if drive.is_video(src):
                     fd = f.fileno(); fds = (fd,)
                     cmd = ["ffmpeg", "-v", "error", "-y", "-ss", "0.3", "-i", f"/dev/fd/{fd}", "-frames:v", "1", "-vf", "scale=420:-2", tmp]
+                elif src.lower().endswith(".pdf"):
+                    # Quick Look draws page one; sips turns it into the same small JPEG as everything else.
+                    pdf = os.path.join(tmpdir, "source.pdf")
+                    with open(pdf, "wb") as copy: shutil.copyfileobj(f, copy)
+                    ql = subprocess.run(["qlmanage", "-t", "-s", "560", "-o", tmpdir, pdf], capture_output=True, timeout=40)
+                    png = pdf + ".png"
+                    cmd = ["sips", "-s", "format", "jpeg", "-s", "formatOptions", "70", "-Z", "420", png, "--out", tmp] if os.path.isfile(png) else ["false"]
                 else:
                     # sips needs a named image. Copy from the open file, never from its original path.
                     image = os.path.join(tmpdir, "source" + os.path.splitext(src)[1])
@@ -94,7 +104,7 @@ class H(http.server.BaseHTTPRequestHandler):
         return self.headers.get("Host", "").rsplit(":", 1)[0] in ("127.0.0.1", "localhost") and self.headers.get("Sec-Fetch-Site", "same-origin") in ("same-origin", "none")
     def hidden_in_film(self, path):
         """The film-safe server never answers anything about drives, opening or copying."""
-        return collect.ONLY and (path in ("/volumes.json", "/drive.json", "/drive/status", "/token", "/open", "/openin", "/copy", "/resume") or path.startswith("/drive/"))
+        return collect.ONLY and (path in ("/volumes.json", "/drive.json", "/drive/status", "/token", "/open", "/openin", "/copy", "/resume", "/launch") or path.startswith("/drive/"))
     def send(self, code, body=b"", ctype="text/plain", extra=()):
         self.send_response(code); self.send_header("Content-Type", ctype); self.send_header("Content-Length", str(len(body))); self.send_header("X-Content-Type-Options", "nosniff"); self.send_header("X-Frame-Options", "SAMEORIGIN")
         for k, v in extra: self.send_header(k, v)
@@ -183,11 +193,14 @@ class H(http.server.BaseHTTPRequestHandler):
             os.makedirs(os.path.dirname(collect.DAYS_FILE), exist_ok=True)
             with open(collect.DAYS_FILE, "w") as f: f.write(str(asked))
             collect.DAYS = int(asked); recall(); STATE["at"] = 0; kick(); return self.send(200)
-        if self.path not in ("/open", "/copy", "/resume") or not target or not os.path.exists(target): return self.send(404)
+        if self.path not in ("/open", "/copy", "/resume", "/launch") or not target or not os.path.exists(target): return self.send(404)
         if self.path == "/resume":
             if collect.ONLY or not os.path.isdir(target) or drive.allowed(target): return self.send(403)
             try: return self.send(200 if resume.resume(target) else 502)
             except Exception: return self.send(502)
+        if self.path == "/launch":
+            if collect.ONLY or not os.path.isfile(target): return self.send(403)
+            return self.send(200 if subprocess.run(["open", target], timeout=10).returncode == 0 else 502)
         if self.path == "/copy": subprocess.run(["pbcopy"], input=target.encode()); return self.send(200)
         subprocess.run(["open", target] if os.path.isdir(target) and not drive.allowed(target) else ["open", "-R", target]); self.send(200)
 if __name__ == "__main__":

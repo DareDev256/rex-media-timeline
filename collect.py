@@ -1,5 +1,5 @@
 """Read-only scan: media, local pages, your commits, a summary and links per project. Root: $WORK_ROOT or ~/Projects (category/project)."""
-import collections, datetime as dt, hashlib, json, os, re, subprocess
+import collections, datetime as dt, fnmatch, hashlib, json, os, re, subprocess
 ROOT = os.path.realpath(os.path.expanduser(os.environ.get("WORK_ROOT", "~/Projects"))); DAYS_FILE = os.path.expanduser("~/.config/work-timeline/days")
 def saved_days():
     """30 or 90, as picked in Settings."""
@@ -8,8 +8,53 @@ def saved_days():
     except OSError: return 30
 DAYS = int(os.environ.get("WORK_DAYS", 0)) or saved_days()
 ONLY = set(filter(None, os.environ.get("WORK_ONLY", "").split(",")))  # showcase: nothing but these projects
-SKIP = re.compile(r"/(frames?|thumbs?|sprites?|tiles?|textures?|node_modules|public/assets|assets/ui|coverage|__snapshots__|test-results|fixtures|nsfw|vault|private|secrets|\.[^/]+)(/|$)", re.I)
-VID = (".mp4", ".mov", ".webm"); IMG = (".png", ".jpg", ".jpeg", ".gif", ".webp")
+SKIP = re.compile(r"/(frames?|thumbs?|sprites?|tiles?|textures?|node_modules|public/assets|assets/ui|coverage|__snapshots__|test-results|fixtures|[^/]*cache[^/]*|[^/]*frames[^/]*|tmp|temp|chunks?|segments?|vendor|site-packages|nsfw|vault|private|secrets|\.[^/]+)(/|$)", re.I)
+VID = (".mp4", ".mov", ".webm"); IMG = (".png", ".jpg", ".jpeg", ".gif", ".webp"); PDF = (".pdf",)
+# Renders: the finished work worth a look, a flat list per day. The scan keeps everything; worth() decides what is finished.
+MINSIZE = {"img": 40_000, "vid": 250_000, "pdf": 20_000}
+DRAFT = re.compile(r"(^|/)(raw|clips|scenes|parts|public|src|sources?|inputs?|refs?|references?|research|examples?|templates?|samples?|tests?|probes?|scratch|drafts?|old|archive|backups?|screenshots?|shots?(-[a-z0-9]+)?|screens|stills|audit|qc|reviews?|critiques?|sheets?|contact-?sheets?|captures?|inbox)(/|$)", re.I)
+PAGEDIR = re.compile(r"(^|/)(artifact-sources|docs/pages)(/|$)")
+NAMED = re.compile(r"contact|strip|thumb|sprite|(^|[-_ ])tiles?([-_ ]|\d|$)|mask|matte|proxy|(^|[-_ ])frames?([-_ ]|\d|$)", re.I)
+VERSION = re.compile(r"(?:^|[-_. ])(?:final|draft|wip|preview|v\d+|copy|\d+)(?=[-_. ]|$)")
+SKIP_FILE = os.path.expanduser("~/.config/work-timeline/renders-skip.txt")  # your own folder names, one per line, * allowed
+PER_PROJECT, PER_DAY = 12, 60
+def own_skip():
+    try:
+        with open(SKIP_FILE) as f: return [l.strip().lower() for l in f if l.strip() and not l.startswith("#")]
+    except OSError: return []
+def worth(pool, extra=()):
+    """Finished work worth a look. pool rows: (mtime, path, project, size, path below the project). Returns (rows, hidden) with rows (mtime, path, project, more, kind) newest first and hidden counting what each rule left out."""
+    hid = collections.Counter(); keep = []
+    posters = {(os.path.dirname(p), os.path.splitext(os.path.basename(p))[0].lower()) for m, p, pr, sz, rel in pool if p.lower().endswith(VID)}
+    for m, p, proj, size, rel in pool:
+        low = p.lower(); name = os.path.basename(p); stem = os.path.splitext(name)[0]; folder = os.path.dirname(rel)
+        kind = "page" if name == "page.html" else "pdf" if low.endswith(PDF) else "vid" if low.endswith(VID) else "img"
+        if kind != "page":
+            if size < MINSIZE[kind]: hid["too small"] += 1; continue
+            if kind == "img" and PAGEDIR.search(folder): hid["page pictures"] += 1; continue
+            if DRAFT.search(folder): hid["draft folders"] += 1; continue
+            if any(fnmatch.fnmatch(part.lower(), x) for part in folder.split("/") for x in extra): hid["your list"] += 1; continue
+            if NAMED.search(stem): hid["sheets and frames"] += 1; continue
+            if kind == "img" and (os.path.dirname(p), stem.lower()) in posters: hid["poster frames"] += 1; continue
+        keep.append([m, p, proj, 0, kind])
+    runs = collections.defaultdict(list)
+    for r in keep:
+        if r[4] == "img": runs[(os.path.dirname(r[1]), re.sub(r"\d+", "#", os.path.basename(r[1])))].append(r)
+    gone = set()
+    for g in runs.values():
+        if len(g) >= 6:
+            g.sort(key=lambda r: -r[0]); g[0][3] = len(g) - 1; hid["numbered runs"] += len(g) - 1; gone.update(id(r) for r in g[1:])
+    vers = collections.defaultdict(list)
+    for r in keep:
+        if r[4] in ("vid", "pdf") and id(r) not in gone: vers[(r[2], r[4], VERSION.sub("", os.path.splitext(os.path.basename(r[1]))[0].lower()))].append(r)
+    for g in vers.values():
+        if len(g) > 1:
+            best = max(g, key=lambda r: ("final" in os.path.basename(r[1]).lower(), r[0])); hid["versions"] += len(g) - 1; gone.update(id(r) for r in g if r is not best)
+    out, per = [], collections.Counter()
+    for r in sorted((r for r in keep if id(r) not in gone), key=lambda r: -r[0]):
+        if per[r[2]] >= PER_PROJECT or len(out) >= PER_DAY: hid["over the day cap"] += 1; continue
+        per[r[2]] += 1; out.append(tuple(r))
+    return out, dict(hid)
 GENERIC = {"tools", "utilities", "games", "clients", "products", "website", "assets", "scripts", "agent", "docs"}
 def fid(p): return hashlib.sha1(p.encode()).hexdigest()[:20]
 def read(p, n=6000):
@@ -30,7 +75,7 @@ def summary(path):
     except Exception: return ""
 def scan():
     now = dt.datetime.now(); first = now.date() - dt.timedelta(days=DAYS - 1); since = dt.datetime.combine(first, dt.time()).timestamp()
-    data = collections.defaultdict(lambda: collections.defaultdict(lambda: {"media": [], "pages": [], "log": []})); where = {}; paths = {}; pagedirs = {}
+    data = collections.defaultdict(lambda: collections.defaultdict(lambda: {"media": [], "pages": [], "pdfs": [], "log": []})); where = {}; paths = {}; pagedirs = {}; SIZES = {}
     me = subprocess.run(["git", "config", "--global", "user.name"], capture_output=True, text=True).stdout.strip()
     for cat in os.scandir(ROOT):
         category = os.path.realpath(cat.path)
@@ -46,10 +91,11 @@ def scan():
                 if SKIP.search(base[len(ROOT.rstrip(os.sep)):] + "/"): continue
                 for n in names:
                     path = os.path.join(base, n); page = n == "page.html" and ("artifact-sources" in base or "docs/pages" in base)
-                    if not (page or n.lower().endswith(IMG + VID)) or not inside(path, project): continue
+                    if not (page or n.lower().endswith(IMG + VID + PDF)) or not inside(path, project): continue
                     try: st = os.stat(path)
                     except OSError: continue
-                    if st.st_mtime >= since and (page or st.st_size >= 40_000): data[dt.date.fromtimestamp(st.st_mtime)][name]["pages" if page else "media"].append((st.st_mtime, path))
+                    pdf = n.lower().endswith(PDF)
+                    if st.st_mtime >= since and (page or st.st_size >= (20_000 if pdf else 40_000)): SIZES[path] = st.st_size; data[dt.date.fromtimestamp(st.st_mtime)][name]["pages" if page else "pdfs" if pdf else "media"].append((st.st_mtime, path))
             if me and os.path.isdir(os.path.join(project, ".git")):
                 r = subprocess.run(["git", "-C", project, "log", "--all", "--no-merges", f"--author={me}", f"--since={int(since)}", "--format=%at%x09%s"], capture_output=True, text=True, errors="replace")
                 for line in r.stdout.splitlines():
@@ -57,7 +103,7 @@ def scan():
                     if day >= first and not s.startswith(("measure:", "wip", "index on", "untracked files")) and s not in data[day][name]["log"]: data[day][name]["log"].append(s)
     def item(m, p):
         i = fid(p); paths[i] = p
-        return {"i": i, "n": os.path.basename(p), "v": int(p.lower().endswith(VID)), "t": dt.datetime.fromtimestamp(m).strftime("%H:%M")}
+        return {"i": i, "n": os.path.basename(p), "v": int(p.lower().endswith(VID)), "k": "pdf" if p.lower().endswith(PDF) else "vid" if p.lower().endswith(VID) else "img", "t": dt.datetime.fromtimestamp(m).strftime("%H:%M")}
     def pageitem(m, p):
         d = os.path.dirname(p); i = fid(p); pagedirs[i] = os.path.realpath(d)
         pics = []
@@ -84,27 +130,41 @@ def scan():
     days = []
     for k in range(DAYS):
         day = first + dt.timedelta(days=k); projects = []
-        seen = set()  # (file name, size): a copied folder repeats every picture; the shortest project name keeps it
+        seen = set(); pool = []  # (file name, size): a copied folder repeats every picture; the shortest project name keeps it
+        skips = own_skip()
         for name, d in sorted(data[day].items(), key=lambda kv: (len(kv[0]), kv[0])):
             media = []
             for m, p in sorted(d["media"], reverse=True):
                 try: key = (os.path.basename(p), os.path.getsize(p))
                 except OSError: continue
                 if key not in seen: seen.add(key); media.append((m, p))
+            pdfs = []
+            for m, p in sorted(d["pdfs"], reverse=True):
+                try: key = (os.path.basename(p), os.path.getsize(p))
+                except OSError: continue
+                if key not in seen: seen.add(key); pdfs.append((m, p))
+            pool += [(m, p, name, SIZES.get(p, 0), os.path.relpath(p, where[name])) for m, p in media + pdfs + d["pages"]]
             if not (media or d["pages"] or d["log"]): continue
             shown, per = [], collections.Counter()
             for m, p in media:
                 if per[os.path.dirname(p)] < 8: per[os.path.dirname(p)] += 1; shown.append((m, p))
                 if len(shown) == 48: break
             projects.append({"name": name, "total": len(media), "commits": len(d["log"]), "log": d["log"][:6], "files": [item(m, p) for m, p in shown], "pages": [pageitem(m, p) for m, p in sorted(d["pages"], reverse=True)[:8]]})
+        made, hid = worth(pool, skips); renders = []
+        for m, p, name, more, kind in made:
+            r = pageitem(m, p) if kind == "page" else item(m, p)
+            r.update(k=kind, p=name, t=dt.datetime.fromtimestamp(m).strftime("%H:%M"))
+            if more: r["x"] = more
+            renders.append(r)
         projects.sort(key=lambda p: (-bool(p["files"]), -(p["total"] + 20 * len(p["pages"]) + 3 * p["commits"])))
         label = "Today" if day == now.date() else "Yesterday" if day == now.date() - dt.timedelta(days=1) else day.strftime("%A")
-        days.append({"label": label, "date": f"{day:%b %-d}", "projects": projects})
+        days.append({"label": label, "date": f"{day:%b %-d}", "projects": projects, "renders": renders, "hid": hid})
     if ONLY:  # showcase: pictures, project names and counts only
         for n in info: info[n].update(summary="", links=[])
         for day in days:
             for p in day["projects"]:
                 p.update(log=[], pages=[])
                 for f in p["files"]: f["n"] = ""
+            day["renders"] = [dict(r, n="", p="") for r in day["renders"] if r["k"] in ("img", "vid")]
             day["projects"] = [p for p in day["projects"] if p["files"]]
-    return {"built": f"{now:%b %-d %H:%M}", "days": days, "info": info, "showcase": bool(ONLY)}, paths, pagedirs
+    return {"built": f"{now:%b %-d %H:%M}", "at": int(now.timestamp()), "days": days, "info": info, "showcase": bool(ONLY)}, paths, pagedirs
