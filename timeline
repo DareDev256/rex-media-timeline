@@ -2,6 +2,7 @@
 # visualogical (or timeline)   the app window (run again to tuck it away)
 # timeline showcase   the app window with only the projects listed in ~/.config/work-timeline/showcase.txt (safe to film)
 # timeline renders [image|video|pdf|page] [today|yesterday|week|"Dec 6"]   finished work worth a look: the list, then the window on it (--no-open: list only)
+# timeline remote on|off|url   the phone view: read only, on your Tailscale address only (your own devices)
 # timeline made [today|yesterday|week|month]   what was made, as text for you or your agent (--json too)
 # timeline chrome     in the browser        timeline url   print the address        timeline stop   end the server
 # timeline morning    for a login agent: starts the server and the app hidden, ready for the first Rex visit of the day
@@ -9,12 +10,23 @@ R="$(cd "$(dirname "$(readlink "$0" || echo "$0")")" && pwd)"; PORT=47831
 APP="${VISUALOGICAL_APP:-$HOME/Applications/Visualogical.app}"
 # By port: the process shows as "python serve.py", without the folder.
 if [ "$1" = renders ]; then   # finished work worth a look: print it, then open the window on it (--no-open prints only)
-  shift; KIND=""; DAY=""; OPEN=1
+  shift; KIND=""; DAY=""; OPEN=1; SESS=""; ARGS=("$@"); set --
+  while [ ${#ARGS[@]} -gt 0 ]; do a="${ARGS[0]}"; ARGS=("${ARGS[@]:1}"); if [ "$a" = --session ]; then SESS="${ARGS[0]}"; ARGS=("${ARGS[@]:1}"); continue; fi; set -- "$@" "$a"; done
   for a in "$@"; do case "$a" in --no-open) OPEN=0;; image|images|img|video|videos|vid|pdf|pdfs|page|pages) KIND="${a%s}";; *) DAY="${DAY:+$DAY }$a";; esac; done
-  python3 "$R/made.py" --renders ${KIND:+--kind "$KIND"} "${DAY:-today}" || exit $?
+  python3 "$R/made.py" --renders ${KIND:+--kind "$KIND"} ${SESS:+--session "$SESS"} "${DAY:-today}" || exit $?
   [ "$OPEN" = 1 ] || exit 0
   case "$KIND" in image|img) KIND=img;; video|vid) KIND=vid;; esac
-  LENS="?lens=renders&kind=$KIND&day=$(python3 -c 'import sys,urllib.parse;print(urllib.parse.quote(sys.argv[1]))' "${DAY}")&t=$(date +%s)"; set -- renders
+  LENS="?lens=renders&kind=$KIND&day=$(python3 -c 'import sys,urllib.parse;print(urllib.parse.quote(sys.argv[1]))' "${DAY}")&session=$SESS&t=$(date +%s)"; set -- renders
+fi
+if [ "$1" = remote ]; then   # the phone view: read only, tailnet address only, your own devices only
+  F="$HOME/.config/work-timeline/remote"; LOG="$HOME/Library/Logs/work-timeline-47831.log"
+  case "$2" in
+    on) mkdir -p "$(dirname "$F")"; : > "$F"; "$0" stop; sleep 1; "$0" url >/dev/null ;;
+    off) rm -f "$F"; "$0" stop; sleep 1; "$0" url >/dev/null; echo "phone view off"; exit 0 ;;
+  esac
+  [ -f "$F" ] || { echo "phone view is off: timeline remote on"; exit 0; }
+  for _ in $(seq 1 20); do U="$(grep -o 'phone: http[^ ]*' "$LOG" 2>/dev/null | tail -1)"; [ -n "$U" ] && break; sleep 1; done
+  [ -n "$U" ] && echo "${U#phone: }" || echo "waiting for Tailscale; see $LOG"; exit 0
 fi
 [ "$1" = made ] && { shift; exec python3 "$R/made.py" "$@"; }
 [ "$1" = stop ] && { lsof -ti tcp:47831 -ti tcp:47832 -sTCP:LISTEN | xargs kill 2>/dev/null; exit 0; }

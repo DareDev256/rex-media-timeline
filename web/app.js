@@ -1,7 +1,7 @@
 const $=s=>document.querySelector(s),el=(t,c,x)=>{const e=document.createElement(t);if(c)e.className=c;if(x!=null)e.textContent=x;return e};
 let DATA,D;const W=640,CW=300,CH=288,HEAD=104,calm=matchMedia('(prefers-reduced-motion:reduce)').matches;
 world=$('#world'),cards=[];let filter='all',query='',mode='canvas';
-const WANT=new URLSearchParams(location.search).get('drive');
+const WANT=new URLSearchParams(location.search).get('drive');const ro=()=>!!(DATA.showcase||DATA.remote);
 async function driveBoot(){{const l=OPEN();if(!l.includes(WANT)){l.push(WANT);localStorage.openFolders=JSON.stringify(l.slice(-6))}}let token=await (await fetch('/token')).text(),r=await fetch('/drive.json');
  if(!r.ok||(await r.clone().json()).drive.path!==WANT){await fetch('/drive/start',{method:'POST',headers:{'X-Token':token},body:JSON.stringify({id:WANT})});r=null}
  for(let n=0;n<400;n++){if(!r)r=await fetch('/drive.json');if(r.ok){const d=await r.json();DATA=d;if(d.drive.state!=='reading'||d.drive.found>=60||n>6)break}r=null;await new Promise(s=>setTimeout(s,700))}
@@ -25,6 +25,7 @@ async function boot(){if(WANT)return driveBoot();for(;;){const r=await fetch('da
 function media(f){const m=el('img');m.dataset.src='/t/'+f.i;m.decoding='async';m.draggable=false;m.onload=()=>m.classList.add('in');m.onerror=()=>m.replaceWith(el('div','nothumb',f.n));return m}
 const load=m=>{if(!m.getAttribute('src'))m.src=m.dataset.src};
 function main(){
+document.body.classList.toggle('remote',!!DATA.remote);
 D.forEach((day,i)=>{const col=el('div','day');col.style.left=i*W+'px';const h=el('h2',null,day.label);h.append(el('small',null,`${day.date}, ${day.projects.length} projects`+(i===D.length-1?`, as of ${DATA.built}`:'')));col.append(h);
  day.projects.forEach((p,k)=>{const c=el('div','card'),x=(k%2)*CW,y=HEAD+Math.floor(k/2)*CH;c.style.left=x+'px';c.style.top=y+'px';
   if(p.files.length){const deck=el('div','deck');p.files.slice(0,3).reverse().forEach(f=>{const l=el('div','leaf');l.append(media(f));deck.append(l)});if(p.files[0].v)deck.lastChild.append(el('span','badge','Video'));c.append(deck)}
@@ -32,7 +33,7 @@ D.forEach((day,i)=>{const col=el('div','day');col.style.left=i*W+'px';const h=el
   else{c.dataset.big=p.commits?p.commits+(p.commits===1?' commit':' commits'):p.pages.length+(p.pages.length===1?' page':' pages');const n=el('div','notes');p.log.slice(0,4).forEach(s=>n.append(el('p',null,s)));c.append(n)}
   c.append(el('h3',null,p.name),el('div','meta',[p.total&&`${p.total} files`,p.commits&&`${p.commits} commits`,p.pages.length&&`${p.pages.length} pages`].filter(Boolean).join(', ')));
   c.dataset.name=p.name;col.append(c);cards.push({c,p,day,i,x:i*W+x,y})});world.append(col)});
-WW=D.length*W;document.body.classList.toggle('long',D.length>45);makeScrub();to.s=1;to.x=innerWidth-WW-20;to.y=90;try{const v=JSON.parse(localStorage['view.cam']||'null');if(v&&Number.isFinite(v.dx)&&Number.isFinite(v.y)&&Number.isFinite(v.s)){to.s=v.s;to.x=innerWidth-WW-20+v.dx;to.y=v.y}}catch{}clamp(to);jump();see();apply();const first=localStorage['set.start'];const start=first&&first!=='last'?first:localStorage.mode;const Q=new URLSearchParams(location.search);if(Q.get('lens')==='renders'){const k=Q.get('kind');rk=['img','vid','pdf','page'].includes(k)?k:'all';setMode('renders')}else if(start&&start!=='canvas')setMode(start);requestAnimationFrame(()=>arrive());ink();$('#film').classList.toggle('lit',!!DATA.showcase)}
+WW=D.length*W;document.body.classList.toggle('long',D.length>45);makeScrub();to.s=1;to.x=innerWidth-WW-20;to.y=90;try{const v=JSON.parse(localStorage['view.cam']||'null');if(v&&Number.isFinite(v.dx)&&Number.isFinite(v.y)&&Number.isFinite(v.s)){to.s=v.s;to.x=innerWidth-WW-20+v.dx;to.y=v.y}}catch{}clamp(to);jump();see();apply();const first=localStorage['set.start'];const start=first&&first!=='last'?first:localStorage.mode;const Q=new URLSearchParams(location.search);if(Q.get('lens')==='renders'||DATA.remote&&!Q.get('lens')&&!WANT){const k=Q.get('kind');rk=['img','vid','pdf','page'].includes(k)?k:'all';setMode('renders')}else if(start&&start!=='canvas')setMode(start);requestAnimationFrame(()=>arrive());ink();$('#film').classList.toggle('lit',!!DATA.showcase)}
 let WW=0;const heightOf=i=>HEAD+Math.ceil(D[i].projects.length/2)*CH;
 /* camera: one critically damped spring, always from the live value, so any input can take over mid-flight */
 const cam={x:0,y:90,s:1},to={...cam},vel={x:0,y:0,s:0};let last=0,running=false;
@@ -81,7 +82,7 @@ function tile(f,i){const t=el('div','tile'),m=media(f);t.title=`${f.n}, ${f.t}`;
 function spread(k){current=k;const {p,day,c}=k,info=DATA.info[p.name],sheet=$('#sheet'),panel=sheet.querySelector('.panel');panel.textContent='';panel.scrollTop=0;
  panel.append(el('h2',null,p.name),el('div','meta',`${day.label}, ${day.date}. ${p.total} files`+(p.total>p.files.length?`, newest ${p.files.length} shown`:'')));
  if(info.summary)panel.append(el('p','sum',info.summary));
- const acts=el('div','acts');if(!DATA.showcase){const r=pill('Resume in Claude',async()=>{r.textContent='Opening…';const ok=(await fetch('/resume',{method:'POST',headers:{'X-Token':DATA.token},body:JSON.stringify({id:info.dir})})).ok;r.textContent=ok?'Opened in Rex':'Rex did not answer';if(ok){fold();shell?.postMessage('min')}},'main');const x=pill('Open in Rex',async()=>{x.textContent='Opening…';const ok=(await fetch('/openin',{method:'POST',headers:{'X-Token':DATA.token},body:JSON.stringify({id:info.dir,how:'rex'})})).ok;x.textContent=ok?'Opened in Rex':'Rex did not answer';if(ok){fold();shell?.postMessage('min')}});
+ const acts=el('div','acts');if(!ro()){const r=pill('Resume in Claude',async()=>{r.textContent='Opening…';const ok=(await fetch('/resume',{method:'POST',headers:{'X-Token':DATA.token},body:JSON.stringify({id:info.dir})})).ok;r.textContent=ok?'Opened in Rex':'Rex did not answer';if(ok){fold();shell?.postMessage('min')}},'main');const x=pill('Open in Rex',async()=>{x.textContent='Opening…';const ok=(await fetch('/openin',{method:'POST',headers:{'X-Token':DATA.token},body:JSON.stringify({id:info.dir,how:'rex'})})).ok;x.textContent=ok?'Opened in Rex':'Rex did not answer';if(ok){fold();shell?.postMessage('min')}});
  acts.append(...(DATA.rex?(DATA.drive?[x]:[r,x]):[]),pill('Terminal',()=>fetch('/openin',{method:'POST',headers:{'X-Token':DATA.token},body:JSON.stringify({id:info.dir,how:'terminal'})})),pill('Open folder',()=>openId(info.dir)))}info.links.forEach(l=>{const b=pill(l.n+' →',()=>travel(l.n));b.title=l.why;acts.append(b)});panel.append(acts);
  if(p.pages.length){const row=el('div','pages');p.pages.forEach(g=>row.append(pageCard(g)));panel.append(row)}
  const ul=el('ul');p.log.forEach(s=>ul.append(el('li',null,s)));panel.append(ul);
@@ -96,7 +97,7 @@ $('#sheet').onclick=e=>{if(!e.target.closest('.tile,.pill,.pagecard,ul,h2,p'))fo
 /* quick look */
 let lookFrom=null;
 function look(i,from){if(from)lookFrom=from;at=(i+shownFiles.length)%shownFiles.length;const f=shownFiles[at],box=$('#look'),fig=box.querySelector('figure'),first=box.hidden;fig.textContent='';const m=el(f.v?'video':f.k==='pdf'?'iframe':'img');m.src='/f/'+f.i;if(f.v){m.controls=m.autoplay=m.loop=m.muted=true}
- const cap=el('figcaption',null,`${f.n}, ${f.t}  (${at+1} of ${shownFiles.length}) `);if(!DATA.showcase){const c=pill('Copy path',()=>{fetch('/copy',{method:'POST',headers:{'X-Token':DATA.token},body:JSON.stringify({id:f.i})});c.textContent='Copied, paste it to your agent'});cap.append(c,pill('Show in Finder',()=>openId(f.i)));if(f.k==='pdf')cap.append(pill('Open',()=>fetch('/launch',{method:'POST',headers:{'X-Token':DATA.token},body:JSON.stringify({id:f.i})})))}fig.append(m,cap);box.hidden=false;
+ const cap=el('figcaption',null,`${f.n}, ${f.t}  (${at+1} of ${shownFiles.length}) `);if(!ro()){const c=pill('Copy path',()=>{fetch('/copy',{method:'POST',headers:{'X-Token':DATA.token},body:JSON.stringify({id:f.i})});c.textContent='Copied, paste it to your agent'});cap.append(c,pill('Show in Finder',()=>openId(f.i)));if(f.k==='pdf')cap.append(pill('Open',()=>fetch('/launch',{method:'POST',headers:{'X-Token':DATA.token},body:JSON.stringify({id:f.i})})))}fig.append(m,cap);box.hidden=false;
  const go=()=>{box.classList.add('shown');if(first&&lookFrom)flip(m,lookFrom.getBoundingClientRect())};f.v?(m.onloadeddata=go):f.k==='pdf'?go():(m.complete?go():m.onload=go)}
 function shut(){const box=$('#look'),m=box.querySelector('img,video');box.classList.remove('shown');if(m&&lookFrom?.isConnected)flip(m,lookFrom.getBoundingClientRect(),true);setTimeout(()=>{box.hidden=true;box.querySelector('figure').textContent=''},calm?0:260)}
 $('#look').onclick=e=>{if(!e.target.closest('img,video,iframe,.pill'))shut()};

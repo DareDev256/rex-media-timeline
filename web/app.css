@@ -93,3 +93,9 @@ body.lens #seg{display:none}
 figure iframe{width:min(1000px,100%);flex:1;min-height:0;border:0;border-radius:12px;background:#fff;box-shadow:0 30px 80px #000c}
 @media (max-width:760px){.rgrid{grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px}#feed.v-renders{padding:56px 14px 100px}#feed h1{font-size:30px}}
 @media (max-width:480px){#film,#drives,#mode [data-m=tracks]{display:none}}
+/* Sessions row, and the phone */
+.rsess button{max-width:260px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+body.remote #seg,body.remote #q,body.remote #film,body.remote #drives,body.remote #gear,body.remote #help,body.remote #usage,body.remote #now,body.remote #mode [data-m=canvas],body.remote #mode [data-m=tracks],body.remote #mode [data-m=wall]{display:none}
+body.remote #top{max-width:100vw}body.remote .rday>h2{font-size:20px}body.remote .rchips{margin-bottom:12px}body.remote #scrub{width:96vw}
+body.remote #top .grp:nth-child(n+2){display:none}
+@media (max-width:760px){.rsess{flex-wrap:nowrap;overflow-x:auto;padding-bottom:4px}.rsess button{flex:none}}

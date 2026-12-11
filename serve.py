@@ -1,6 +1,6 @@
 """Local only: 127.0.0.1, serves only files the scan listed, makes thumbnails on demand, opens project folders."""
 import http.server, json, mimetypes, os, secrets, shutil, stat, subprocess, sys, tempfile, threading, time, urllib.parse
-import collect, resume, drive
+import collect, resume, drive, sessions
 HERE = os.path.dirname(os.path.abspath(__file__)); CACHE = os.path.expanduser(os.environ.get("WORK_CACHE", "~/Library/Caches/work-timeline"))
 PORT = int(os.environ.get("PORT", 47831)); TOKEN = secrets.token_urlsafe(24); SLOTS = threading.Semaphore(3); LOCK = threading.Lock()
 STATE = {"data": None, "paths": {}, "pages": {}, "at": 0, "busy": False}
@@ -20,6 +20,9 @@ def refresh():
     try:
         asked = collect.DAYS; LAST = last()
         data, paths, pages = collect.scan()
+        if not collect.ONLY:
+            try: sessions.attach(data, paths, pages, sessions.scan(os.path.join(CACHE, "sessions.json")))
+            except Exception as e: print("sessions:", e, flush=True)  # no session lens, the rest still shows
         publish(data, paths, pages, time.time())
         with open(os.open(LAST + ".part", os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600), "w") as f: json.dump([data, paths, pages], f)
         os.replace(LAST + ".part", LAST)
@@ -203,5 +206,44 @@ class H(http.server.BaseHTTPRequestHandler):
             return self.send(200 if subprocess.run(["open", target], timeout=10).returncode == 0 else 502)
         if self.path == "/copy": subprocess.run(["pbcopy"], input=target.encode()); return self.send(200)
         subprocess.run(["open", target] if os.path.isdir(target) and not drive.allowed(target) else ["open", "-R", target]); self.send(200)
+# The phone: the same pages, read only, on the tailnet address only. Opt in with `timeline remote on` (a file in ~/.config/work-timeline).
+REMOTE_FLAG = os.path.expanduser("~/.config/work-timeline/remote"); REMOTE_PORT = 47833
+def tailscale(*args):
+    for exe in (shutil.which("tailscale"), "/Applications/Tailscale.app/Contents/MacOS/Tailscale"):
+        if exe and os.path.exists(exe):
+            try: return subprocess.run([exe, *args], capture_output=True, text=True, timeout=10).stdout
+            except (OSError, subprocess.TimeoutExpired): return ""
+    return ""
+def user_of(ip):
+    try: return str(json.loads(tailscale("whois", "--json", ip))["UserProfile"]["ID"])
+    except (ValueError, KeyError, TypeError): return None
+class HR(H):
+    """Read only. A request is answered only when the tailnet says its device belongs to the same user as this Mac."""
+    owner = None; seen = {}
+    def local(self):
+        ip = self.client_address[0]; ok, at = self.seen.get(ip, (False, 0))
+        if time.time() - at > 60: ok = bool(self.owner) and user_of(ip) == self.owner; self.seen[ip] = (ok, time.time())
+        return ok
+    def hidden_in_film(self, path): return path in ("/token", "/open", "/openin", "/copy", "/resume", "/launch", "/jump", "/days", "/volumes.json", "/drive.json", "/drive/status", "/usage.json", "/now.json") or path.startswith("/drive/")
+    def do_POST(self): self.send(403)
+    def do_GET(self):
+        if self.local() and urllib.parse.urlsplit(self.path).path == "/data.json":
+            if not STATE["data"]: kick(); return self.send(503)
+            if time.time() - STATE["at"] > 300: kick()
+            d = json.loads(STATE["data"]); d.pop("token", None); d.update(remote=True, rex=False)
+            return self.send(200, json.dumps(d).encode(), "application/json", [("Cache-Control", "no-store")])
+        return super().do_GET()
+def remote():
+    """Bind to the tailnet address only, and keep trying: Tailscale is often not up yet at login."""
+    if not os.path.exists(REMOTE_FLAG) or collect.ONLY: return
+    while True:
+        ip = next((w for w in tailscale("ip", "-4").split() if w.startswith("100.")), None)
+        if ip:
+            HR.owner = user_of(ip)
+            if HR.owner:
+                try: srv = http.server.ThreadingHTTPServer((ip, REMOTE_PORT), HR); print(f"phone: http://{ip}:{REMOTE_PORT}/", flush=True); return srv.serve_forever()
+                except OSError as e: print("phone:", e, flush=True)
+        time.sleep(30)
 if __name__ == "__main__":
+    threading.Thread(target=remote, daemon=True).start()
     srv = http.server.ThreadingHTTPServer(("127.0.0.1", PORT), H); recall(); kick(); print(f"http://127.0.0.1:{PORT}/", flush=True); srv.serve_forever()
