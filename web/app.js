@@ -171,5 +171,5 @@ addEventListener('keydown',e=>{if(e.key==='Escape')$('#settings').hidden=true});
 // Inside the Mac window: minimise, close, and drag by the top bar. A browser tab has its own.
 const shell=window.webkit?.messageHandlers?.win;
 if(shell){const box=el('div','glass');box.id='winbar';for(const [mark,say,tip] of [['\u2013','min','Minimise (\u2318M)'],['\u00d7','close','Tuck away (\u2318W)']]){const b=el('button',null,mark);b.title=tip;b.onclick=()=>shell.postMessage(say);box.append(b)}document.body.append(box);
- $('#top').addEventListener('pointerdown',e=>{if(e.target===$('#top'))shell.postMessage('drag')})}
+ $('#top').addEventListener('pointerdown',e=>{if(!e.target.closest('button,input,select,textarea,a,label'))shell.postMessage('drag')})}
 boot();
