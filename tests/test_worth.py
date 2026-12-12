@@ -23,6 +23,9 @@ class Worth(unittest.TestCase):
     def test_numbered_run_collapses_to_newest(self):
         rows, hid = collect.worth([row(f"out/shot-{n:03d}.png", t=n) for n in range(8)])
         self.assertEqual(len(rows), 1); self.assertEqual(rows[0][3], 7); self.assertEqual(os.path.basename(rows[0][1]), "shot-007.png")
+    def test_video_in_tests_folder_kept_images_not(self):
+        rows, hid = collect.worth([row("tests/2026-12-11/cut-v3.mp4"), row("tests/2026-12-11/b.png"), row("raw/c.mp4")])
+        self.assertEqual(paths(rows), ["cut-v3.mp4"]); self.assertEqual(hid["draft folders"], 2)
     def test_versions_keep_final(self):
         rows, hid = collect.worth([row("out/film-v1.mp4", t=5), row("out/film-final.mp4", t=1), row("out/film-v2.mp4", t=9)])
         self.assertEqual(paths(rows), ["film-final.mp4"]); self.assertEqual(hid["versions"], 2)

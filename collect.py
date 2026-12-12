@@ -12,6 +12,7 @@ SKIP = re.compile(r"/(frames?|thumbs?|sprites?|tiles?|textures?|node_modules|pub
 VID = (".mp4", ".mov", ".webm"); IMG = (".png", ".jpg", ".jpeg", ".gif", ".webp"); PDF = (".pdf",)
 # Renders: the finished work worth a look, a flat list per day. The scan keeps everything; worth() decides what is finished.
 MINSIZE = {"img": 40_000, "vid": 250_000, "pdf": 20_000}
+TESTDIR = re.compile(r"(^|/)(tests?|examples?|samples?|probes?)(?=/|$)", re.I)
 DRAFT = re.compile(r"(^|/)(raw|clips|scenes|parts|public|src|sources?|inputs?|refs?|references?|research|examples?|templates?|samples?|tests?|probes?|scratch|drafts?|old|archive|backups?|screenshots?|shots?(-[a-z0-9]+)?|screens|stills|audit|qc|reviews?|critiques?|sheets?|contact-?sheets?|captures?|inbox)(/|$)", re.I)
 PAGEDIR = re.compile(r"(^|/)(artifact-sources|docs/pages)(/|$)")
 NAMED = re.compile(r"contact|strip|thumb|sprite|(^|[-_ ])tiles?([-_ ]|\d|$)|mask|matte|proxy|(^|[-_ ])frames?([-_ ]|\d|$)", re.I)
@@ -32,7 +33,7 @@ def worth(pool, extra=()):
         if kind != "page":
             if size < MINSIZE[kind]: hid["too small"] += 1; continue
             if kind == "img" and PAGEDIR.search(folder): hid["page pictures"] += 1; continue
-            if DRAFT.search(folder): hid["draft folders"] += 1; continue
+            if DRAFT.search(TESTDIR.sub("/", folder) if kind == "vid" else folder): hid["draft folders"] += 1; continue  # a video in tests/ is still a finished cut (channel tests hold the latest)
             if any(fnmatch.fnmatch(part.lower(), x) for part in folder.split("/") for x in extra): hid["your list"] += 1; continue
             if NAMED.search(stem): hid["sheets and frames"] += 1; continue
             if kind == "img" and (os.path.dirname(p), stem.lower()) in posters: hid["poster frames"] += 1; continue
@@ -73,22 +74,32 @@ def summary(path):
         if len(s) > 40 and not s.startswith(("#", "|", "-", "*   ", "---")): return re.sub(r"\[([^\]]*)\]\([^)]*\)|[*`_>]", lambda m: m.group(1) or "", s)[:320]
     try: return json.loads(read(os.path.join(path, "package.json")))["description"][:320]
     except Exception: return ""
+EXTRA_FILE = os.path.expanduser("~/.config/work-timeline/roots.txt")  # more folders to read, one per line; each folder's children are projects
+def extra_roots():
+    out = []
+    try:
+        for line in open(EXTRA_FILE, encoding="utf-8"):
+            line = line.split("#")[0].strip()
+            p = os.path.realpath(os.path.expanduser(line)) if line else ""
+            if p and os.path.isdir(p) and p != ROOT and not beneath(p, ROOT) and p != os.path.expanduser("~") and p != "/": out.append(p)
+    except OSError: pass
+    return out
 def scan():
     now = dt.datetime.now(); first = now.date() - dt.timedelta(days=DAYS - 1); since = dt.datetime.combine(first, dt.time()).timestamp()
     data = collections.defaultdict(lambda: collections.defaultdict(lambda: {"media": [], "pages": [], "pdfs": [], "log": []})); where = {}; paths = {}; pagedirs = {}; SIZES = {}
     me = subprocess.run(["git", "config", "--global", "user.name"], capture_output=True, text=True).stdout.strip()
-    for cat in os.scandir(ROOT):
-        category = os.path.realpath(cat.path)
-        if cat.name.startswith(("_", ".")) or not beneath(category, ROOT) or not os.path.isdir(category): continue
+    cats = [(c.name, os.path.realpath(c.path), ROOT, True) for c in os.scandir(ROOT)] + [(os.path.basename(x.rstrip(os.sep)), x, x, False) for x in extra_roots()]
+    for cat_name, category, top, check in cats:
+        if cat_name.startswith(("_", ".")) or (check and not beneath(category, top)) or not os.path.isdir(category): continue
         for pr in os.scandir(category):
             project = os.path.realpath(pr.path)
-            if pr.name.startswith(".") or not beneath(project, ROOT) or not os.path.isdir(project): continue
+            if pr.name.startswith(".") or not beneath(project, top) or not os.path.isdir(project): continue
             if ONLY and pr.name not in ONLY: continue
             if project in where.values(): continue  # a shortcut to a project already scanned
-            name = pr.name if where.get(pr.name, project) == project else f"{cat.name}/{pr.name}"; where[name] = project
+            name = pr.name if where.get(pr.name, project) == project else f"{cat_name}/{pr.name}"; where[name] = project
             for base, dirs, names in os.walk(project):
                 dirs[:] = [d for d in dirs if d not in ("node_modules", "dist", "build", "venv") and not SKIP.search("/" + d + "/")]
-                if SKIP.search(base[len(ROOT.rstrip(os.sep)):] + "/"): continue
+                if SKIP.search(base[len(top.rstrip(os.sep)):] + "/"): continue
                 for n in names:
                     path = os.path.join(base, n); page = n == "page.html" and ("artifact-sources" in base or "docs/pages" in base)
                     if not (page or n.lower().endswith(IMG + VID + PDF)) or not inside(path, project): continue
